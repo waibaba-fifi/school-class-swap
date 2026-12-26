@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- 搜尋選單 CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+  <style>
+    :root { --in-color: #dcfce7; --out-color: #e9ecef; --elastic-color: #f0fdf4; }
+    body { background-color: #f0f2f5; font-family: "Microsoft JhengHei", sans-serif; overflow-x: hidden; font-size: 16px; }
+    .navbar { background: #212529; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .user-tag { font-size: 14px; background: rgba(255,255,255,0.1); padding: 5px 12px; border-radius: 20px; color: #fff; }
+    
+    /* 步驟引導樣式 */
+    .step-label { font-size: 14px; font-weight: bold; color: #0d6efd; margin-bottom: 5px; display: block; }
+    .top-instruction { font-size: 15px; color: #666; font-weight: bold; animation: pulse 2s infinite; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+    /* 課表佈局 */
+    .table-fixed { table-layout: fixed; width: 100%; border-collapse: collapse; background: white; }
+    /* 🎯 降低課表高度 (85px -> 60px)，字體大小不變 */
+    .teacher-mini-cell { font-size: 14px; border: 1px solid #dee2e6; height: 60px !important; text-align: center; vertical-align: middle !important; position: relative; line-height: 1.1; padding: 2px !important; }
+    /* 🎯 節次垂直置中 */
+    .period-header { background: #343a40; color: white; width: 45px; font-weight: bold; text-align: center; vertical-align: middle !important; }
+    
+    /* 🎯 縮減中間與右側清單的列高 (減少 padding) */
+    .side-list-card .table td, .side-list-card .table th { padding: 4px 8px !important; vertical-align: middle !important; }
+    .day-header { background: #495057; color: white; font-weight: bold; height: 45px; text-align: center; vertical-align: middle !important; font-size: 15px; }
+    
+    .sub-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: #666; margin-bottom: 2px; }
+    .cls-line { font-size: 16px; font-weight: 900; color: #000; }
+    
+    /* 狀態顏色 */
+    .cell-out { background-color: var(--out-color) !important; color: #6c757d; }
+    .cell-in { background-color: var(--in-color) !important; color: #15803d; }
+    .cell-elastic { background-color: var(--elastic-color) !important; border: 2px solid #22c55e !important; }
+    .cell-selected { background-color: #fff3cd !important; border: 3px solid #ffc107 !important; z-index: 10; box-shadow: 0 0 10px rgba(255,193,7,0.5); }
+
+    .side-list-card { max-height: calc(100vh - 280px); overflow-y: auto; background: #fff; border: 1px solid #ddd; border-radius: 4px; }
+    .list-header { color: white; font-size: 15px; padding: 10px 15px; font-weight: bold; border-radius: 4px 4px 0 0; }
+    
+    /* 模式切換按鈕強化 */
+    .btn-mode-toggle { width: 50%; font-weight: bold; border-radius: 0; padding: 10px; border: 1px solid #198754; }
+    .btn-mode-toggle.active { background-color: #198754 !important; color: white !important; }
+    .btn-mode-toggle:not(.active) { background-color: white; color: #198754; }
+
+    .loading-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(255,255,255,0.9); display:none; align-items:center; justify-content:center; z-index:9999; }
+    .attr-tag { position: absolute; top: 1px; right: 2px; font-size: 9px; padding: 1px 3px; border-radius: 3px; font-weight: bold; z-index: 5; }
+    .tag-red { background: #ef4444; color: white; }
+    .tag-green { background: #22c55e; color: white; }
+    .tag-blue { background: #3b82f6; color: white; }
+     .tag-gray { background: #64748b; color: white; } /* 🎯 新增：深灰色標籤供調出使用 */
+    .match-filter { background: #f8f9fa; border-bottom: 1px solid #ddd; padding: 10px; }
+    .choices__inner { background-color: #fff; min-height: 45px; border-radius: 5px; }
+    .top-controls { position: relative; z-index: 100; }
+    #navGroup { position: relative; }
+    #navGroup .choices { width: 100%; margin-bottom: 0; position: relative; }
+    #navGroup .choices.is-open { z-index: 1100; }
+    #navGroup .choices__list--dropdown,
+    #navGroup .choices__list[aria-expanded] {
+      z-index: 1101;
+      max-height: min(46vh, 360px);
+      overflow: hidden;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.18);
+    }
+    #navGroup .choices__list--dropdown .choices__list,
+    #navGroup .choices__list[aria-expanded] .choices__list {
+      max-height: min(36vh, 285px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .opacity-50 { opacity: 0.5; }
+    #compareModal .modal-dialog { max-width: 960px; }
+    #compareModal .modal-body { padding: 10px !important; }
+    #compareModal .card-body { padding: 10px !important; }
+    .preview-table th, .preview-table td { padding: 2px !important; vertical-align: middle; line-height: 1.2; }
+    .preview-table th { font-size: 12px; white-space: nowrap; }
+    .preview-table th:first-child { width: 32px; }
+    @media (max-width: 575.98px) {
+      #compareModal .modal-body { padding: 6px !important; }
+      .preview-table { min-width: 160px; }
+      .preview-table th { font-size: 10px; padding: 2px 0 !important; }
+      .preview-table th:first-child { width: 20px; }
+      .preview-date, .preview-weekday { display: block; }
+    }
+    .admin-summary > .card:first-child .side-list-card { max-height: 200px; }
+  </style>
+</head>
+<body class="p-0">
+
+  <div id="loading" class="loading-overlay"><div class="spinner-border text-primary me-2"></div><div id="loadMsg" class="fw-bold">正在讀取...</div></div>
+
+  <nav class="navbar navbar-dark p-2">
+    <div class="container-fluid">
+      <span class="navbar-brand h1 mb-0">📅 調代課系統
+        <a href="#" class="text-info ms-2" style="font-size: 17px; text-decoration: none; cursor: pointer;" data-bs-toggle="modal" data-bs-target="#installHelpModal">
+    (📱加入手機桌面教學)
+  </a>
+        </span><div id="userBadge" class="user-tag">身分驗證中...</div></div>
+  </nav>
+
+  <div class="container-fluid mt-2 px-3">
+    <!-- 頂部控制列 -->
+    <div class="row align-items-center bg-white p-3 mb-2 shadow-sm rounded mx-1 top-controls">
+      <div class="col-md-4">
+        <label class="step-label">1. 請選擇欲調代課之週次</label>
+        <select id="weekSelector" class="form-select" onchange="loadWeeklySchedule()"></select>
+      </div>
+      <div class="col-md-5">
+        <label class="small fw-bold text-muted mb-1">👤 查詢教師</label>
+        <div id="navGroup" class="d-flex w-100">
+          <button class="btn btn-outline-secondary" id="btnPrevT" onclick="navTeacher(-1)">◀</button>
+          <div class="flex-grow-1 mx-1"><select id="tSelector" onchange="loadWeeklySchedule()"></select></div>
+          <button class="btn btn-outline-secondary" id="btnNextT" onclick="navTeacher(1)">▶</button>
+        </div>
+      </div>
+      <div class="col-md-3 text-end pt-3">
+        <span class="top-instruction text-primary" id="step2-hint">2. 點擊欲調代課之該節課程</span>
+      </div>
+    </div>
+
+    <!-- 主內容區 5:4:3 -->
+    <div id="resultArea" class="row gx-3" style="display:none;">
+      <!-- 左：課表 (5) -->
+      <div class="col-md-5">
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center p-2">
+            <span id="vFullTName" class="fw-bold"></span>
+            <span id="vFullTProfile" class="small text-warning"></span>
+          </div>
+          <div class="card-body p-1">
+            <table class="table table-bordered table-fixed m-0"><thead id="gridHeader"></thead><tbody id="tFullGrid"></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中：媒合建議 (4) -->
+      <div class="col-md-4">
+        <div class="card shadow-sm border-0">
+          <div class="list-header bg-success">
+            📋 媒合建議名單 (<span id="refClassName">---</span>)
+          </div>
+          
+          <div id="step3-area" class="p-3 text-center border-bottom bg-light">
+             <div class="step-label mb-2">請選擇媒合方式</div>
+             <div class="btn-group w-100 shadow-sm">
+                <button class="btn btn-mode-toggle active" id="mode-sub" onclick="changeMatchMode('sub')">🔍 找人代課</button>
+                <button class="btn btn-mode-toggle" id="mode-swap" onclick="changeMatchMode('swap')">🔄 節次調課</button>
+                <button class="btn btn-mode-toggle" id="mode-triangle" onclick="changeMatchMode('triangle')">🔺 三角調課</button>
+             </div>
+          </div>
+
+          <div class="match-filter">
+             <div id="targetTimeLabel" class="small fw-bold text-dark mb-2">💡 尚未選取節次</div>
+             <div id="swapWeekArea" class="d-none align-items-center bg-primary-subtle p-2 rounded">
+                <label class="small fw-bold me-2 text-primary">欲調課至週次：</label>
+                <select id="swapWeekSelector" class="form-select form-select-sm w-auto" onchange="showSubstituteSuggestions()"></select>
+             </div>
+          </div>
+
+          <div id="triangle-controls" class="p-3" style="display:none"></div>
+          <div id="standard-match-list" class="side-list-card" style="max-height: calc(100vh - 420px);">
+            <table class="table table-hover m-0">
+              <thead class="table-light small"><tr><th style="width:15%">時間</th><th style="width:35%">教師</th><th style="width:30%">課程</th><th style="width:20%">操作</th></tr></thead>
+              <tbody id="swapReferenceList">
+                <tr><td colspan="4" class="text-center p-5 text-muted">💡 請選取左側課表</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右：異動摘要 (3) -->
+      <div class="col-md-3">
+        <div class="card shadow-sm border-0">
+          <div class="list-header bg-primary">📅 調代課異動摘要</div>
+          <div class="side-list-card">
+            <table class="table table-sm table-hover m-0">
+              <thead class="table-light small">
+                <tr><th style="width:20%">狀態</th><th style="width:55%">日期/內容</th><th style="width:25%">單號</th></tr>
+              </thead>
+              <tbody id="personalChangeList">
+                <tr><td colspan="3" class="text-center p-4 text-muted small">無異動紀錄</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div id="adminUrgentCard" class="card shadow-sm border-0 mt-2" style="display:none">
+          <div class="list-header bg-warning text-dark d-flex justify-content-between align-items-center">
+            <span id="adminUrgentTitle">急待處理</span><button type="button" class="btn btn-sm btn-outline-dark" onclick="refreshAdminUrgent()">更新</button>
+          </div>
+          <div id="adminUrgentStatus" class="small text-muted px-2 pt-2" role="status"></div>
+          <div id="adminUrgentList" class="small p-2" style="max-height:260px;overflow-y:auto"></div>
+          <details class="small px-2 pb-2"><summary>提醒排程設定</summary>
+            <p class="text-muted my-2">每 15 分鐘檢查。各節開始時間：</p>
+            <div id="reminderPeriodInputs" class="row g-1"></div>
+            <button type="button" id="reminderSetupButton" class="btn btn-sm btn-outline-primary mt-2" onclick="saveReminderSettings()">儲存並啟用提醒</button>
+            <div id="reminderSetupStatus" class="small mt-1" role="status"></div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 對比 Modal -->
+  <div class="modal fade" id="compareModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content shadow-lg">
+        <div class="modal-header bg-primary text-white p-2"><h5 class="modal-title">📉 調代課預覽</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body p-3">
+          <div class="row gx-2 mb-1" id="standardCompareGrids">
+            <div class="col-6 text-center"><div id="tAName" class="fw-bold border-bottom pb-1 mb-2"></div><div id="tAGridMini"></div></div>
+            <div class="col-6 text-center"><div id="tBName" class="fw-bold border-bottom pb-1 mb-2"></div><div id="tBGridMini"></div></div>
+          </div>
+          <div id="triangleCompareGrids" class="row gx-2 mb-1" style="display:none"></div>
+          <div class="card bg-light border-0"><div class="card-body p-3">
+            <div class="row g-3 align-items-end">
+              <div class="col-md-3"><label class="fw-bold small mb-1">原因：</label><select id="adjReason" class="form-select form-select-sm">
+                <!-- 🎯 新增預設空選項，並設為 disabled 讓它只能當提示 -->  <option value="" selected disabled>請選擇假別...</option>
+                <option value="公假">公假</option><option value="事假">事假</option><option value="病假">病假</option><option value="家庭照護假">家庭照護假</option><option value="身心調適假">身心調適假</option><option value="喪假">喪假</option><option value="公務">公務</option><option value="補休">補休</option><option value="其他">其他</option><option value="休假">休假</option><option value="生理假">生理假</option><option value="婚假">婚假</option><option value="產前假">產前假</option><option value="分娩假">分娩假</option><option value="陪產假">陪產假</option><option value="居隔在家">居隔在家</option><option value="防疫隔離假">防疫隔離假</option><option value="自主防疫假">自主防疫假</option><option value="停止上班登記">停止上班登記</option>
+              </select></div>
+              <div class="col-md-3" id="feeArea"><label class="fw-bold small text-success mb-1">鐘點費（可改）：</label><select id="adjFee" class="form-select form-select-sm"></select></div>
+              <div class="col-md-3" id="dateBArea" style="display:none;"><label class="fw-bold small text-primary mb-1">對象日期(B)：</label><input type="text" id="adjDateBDisplay" class="form-control form-select-sm bg-white fw-bold text-primary" readonly></div>
+              <div class="col-md-6" id="submitActionArea">
+  <label class="fw-bold small mb-1">操作：</label>
+  <div class="d-flex gap-2"> <!-- 使用 d-flex 並加上 gap-2 產生明顯間距 -->
+    <input type="text" id="adjNote" class="form-control form-control-sm" placeholder="備註" style="flex: 1;">
+    <button class="btn btn-success btn-sm" id="btnExecute" style="white-space: nowrap;" onclick="executeSubmit()">
+      提交申請，寄信通知對方教師
+    </button>
+  </div>
+</div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手機加入桌面說明 Modal -->
+<div class="modal fade" id="installHelpModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-info text-white">
+        <h5 class="modal-title">📱 將網頁加入手機桌面</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-4">
+          <h6 class="fw-bold text-primary">🍎 Safari 瀏覽器</h6>
+          <ol>
+            <li>點擊下方的「分享」圖示 (方框加向上箭頭 <i class="bi bi-share"></i>)。</li>
+            <li>向上滑動選單，找到並點擊<strong>「加入主畫面」</strong>。</li>
+            <li>點擊右上角的「新增」即可完成。</li>
+          </ol>
+        </div>
+        <hr>
+        <div>
+          <h6 class="fw-bold text-success">🤖 Chrome 瀏覽器</h6>
+          <ol>
+            <li>點擊右上角的「三個點」選單圖示 (<i class="bi bi-three-dots-vertical"></i>)。</li>
+            <li>點擊<strong>「加入主畫面」</strong>或<strong>「安裝應用程式」</strong>。</li>
+            <li>在彈出的視窗中點擊「新增」即可完成。</li>
+          </ol>
+        </div>
+        <div class="mt-3 p-2 bg-light rounded small text-muted">
+          💡 完成後，桌面上會出現「調代課系統」的圖示，下次點擊即可快速開啟！
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+  
+  <script>
+    
+    
+    // --- 1. 全域變數定義 (完整保留並新增) ---
+    let USER, WEEK_LIST, TEACHER_LIST, CURRENT_WEEK_DATES, ALL_DATA, WEEKLY_CHANGES, FULL_CHANGES, TODAY_STR;
+    let CURRENT_MATCH_MODE = 'sub', CLICKED_DATA = {}, PENDING_DATA = null, teacherChoices = null;
+
+    window.onload = () => {
+      showLoading(true, "身分驗證中...");
+      google.script.run.withSuccessHandler(res => {
+        if (res.error) {
+          showLoading(false);
+          renderAccessDenied(res); // 呼叫下方的攔截頁面
+          return; 
+        }       
+        
+        USER = res.user; 
+        if (USER.isAdmin) {
+          document.getElementById('adminUrgentCard').style.display = '';
+          document.getElementById('adminUrgentCard').parentElement.classList.add('admin-summary');
+          document.getElementById('reminderPeriodInputs').innerHTML = Array.from({length:8},(_,i)=>`<label class="col-6">第 ${i+1} 節<input id="reminderPeriod${i}" type="time" class="form-control form-control-sm"></label>`).join('');
+          refreshAdminUrgent();
+          setInterval(()=>{if(!document.hidden) refreshAdminUrgent();},60000);
+        }
+        WEEK_LIST = res.weeks; 
+        TEACHER_LIST = res.teacherList;
+        ALL_DATA = res.baseData; 
+        TODAY_STR = res.todayStr;
+
+        document.getElementById('userBadge').innerText = `👤 ${USER.name} (${USER.role})`;
+        const wSel = document.getElementById('weekSelector'), swSel = document.getElementById('swapWeekSelector');
+        res.weeks.forEach(w => { 
+          let opt = `${w.label} (${w.range})`; 
+          wSel.add(new Option(opt, w.index)); 
+          swSel.add(new Option(opt, w.index)); 
+        });
+        wSel.value = res.initialWeekIndex; swSel.value = res.initialWeekIndex;
+
+        const tSel = document.getElementById('tSelector');
+        res.teacherList.forEach(t => tSel.add(new Option(t, t)));
+        if (["教師", "實習教師"].includes(USER.role)) {
+          tSel.value = USER.name; tSel.disabled = true;
+          document.getElementById('btnPrevT').style.display = 'none'; document.getElementById('btnNextT').style.display = 'none';
+        } else {
+          teacherChoices = new Choices('#tSelector', {
+            searchEnabled: true,
+            shouldSort: false,
+            position: 'bottom',
+            itemSelectText: '',
+            searchPlaceholderValue: '搜尋教師...'
+          });
+        }
+        loadWeeklySchedule();
+      }).getSystemInitData();
+    };
+    
+    function renderAccessDenied(res) {
+      const appUrl = "<?= ScriptApp.getService().getUrl() ?>"; // 取得系統網址
+      const switchUrl = "https://accounts.google.com/AccountChooser?continue=" + encodeURIComponent(appUrl);
+      
+      document.body.innerHTML = `
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; font-family:sans-serif; text-align:center; background:#f8fafc; padding:20px;">
+          <div style="background:white; padding:40px; border-radius:15px; box-shadow:0 10px 25px rgba(0,0,0,0.1); max-width:500px;">
+            <div style="font-size:60px; margin-bottom:20px;">🚫</div>
+            <h2 style="color:#1e293b; margin-bottom:10px;">權限不足</h2>
+            <p style="color:#64748b; font-size:16px; line-height:1.6;">
+              目前登入帳號：<b style="color:#ef4444;">${previewEscape(res.email)}</b><br>
+              ${previewEscape(res.msg)}
+            </p>
+            <hr style="margin:30px 0; border:0; border-top:1px solid #e2e8f0;">
+            <a href="${switchUrl}" style="background:#2563eb; color:white; text-decoration:none; padding:15px 30px; border-radius:8px; font-weight:bold; display:inline-block; transition:background 0.2s;">
+              切換 Google 帳號
+            </a>
+            <p style="margin-top:20px; font-size:13px; color:#94a3b8;">
+              若帳號正確但仍無法進入，請聯繫<b>教學組</b>。
+            </p>
+          </div>
+        </div>
+      `;
+    } 
+    /**
+     * --- 2. 載入邏輯 (輕量更新) ---
+     */
+    let urgentRefreshBusy = false, reminderInputsLoaded = false;
+    function refreshAdminUrgent() {
+      if (!USER?.isAdmin || urgentRefreshBusy) return;
+      urgentRefreshBusy = true;
+      google.script.run.withSuccessHandler(res=>{
+        urgentRefreshBusy=false;
+        document.getElementById('adminUrgentTitle').textContent = `急待處理（${res.items.length}）`;
+        document.getElementById('adminUrgentStatus').textContent = !res.configured ? res.error : !res.enabled ? '提醒排程尚未啟用' : res.errors?.length ? '提醒檢查有異常，請查看下方說明' : '依最早上課時間排序 · 每分鐘更新';
+        document.getElementById('adminUrgentList').innerHTML = res.items.map(item=>`<div class="border-bottom py-2"><div class="d-flex justify-content-between"><strong>${previewEscape(item.serial)}</strong>${item.overdue?'<span class="badge bg-danger">已到上課時間</span>':'<span class="badge bg-warning text-dark">不足 24 小時</span>'}</div><div>${previewEscape(item.date)} ${previewEscape(item.period)} · ${previewEscape(item.cls)} 班</div><div class="text-muted">${previewEscape(item.teacherA)} → ${previewEscape(item.teacherB)}</div><div class="text-danger">尚待確認：${item.people.map(p=>previewEscape(p.name)).join('、')}</div></div>`).join('') || (res.configured?'目前沒有急待處理申請。':'設定開始時間後顯示急件。');
+        if (res.errors?.length) document.getElementById('adminUrgentList').innerHTML += '<div class="text-danger mt-2">'+res.errors.map(previewEscape).join('<br>')+'</div>';
+        if (!reminderInputsLoaded && res.times) {res.times.forEach((time,i)=>document.getElementById('reminderPeriod'+i).value=time);reminderInputsLoaded=true;}
+      }).withFailureHandler(e=>{urgentRefreshBusy=false;document.getElementById('adminUrgentStatus').textContent='清單更新失敗：'+e.message;}).getAdminUrgentTasks();
+    }
+    function saveReminderSettings() {
+      const times=Array.from({length:8},(_,i)=>document.getElementById('reminderPeriod'+i).value);
+      const button=document.getElementById('reminderSetupButton'), status=document.getElementById('reminderSetupStatus');
+      if (times.some(t=>!t)) {status.textContent='請填齊第 1～8 節開始時間。';return;}
+      button.disabled=true;status.textContent='正在啟用…';
+      google.script.run.withSuccessHandler(()=>{button.disabled=false;status.textContent='已啟用，每 15 分鐘檢查一次。';refreshAdminUrgent();}).withFailureHandler(e=>{button.disabled=false;status.textContent='設定失敗：'+e.message;}).configurePendingReminders(times);
+    }
+    function loadWeeklySchedule() {
+      const tName = teacherChoices ? teacherChoices.getValue(true) : document.getElementById('tSelector').value;
+      const weekIdx = document.getElementById('weekSelector').value;
+      if (!tName) return;
+
+      showLoading(true, "載入中...");
+      google.script.run.withSuccessHandler(res => {
+        CURRENT_WEEK_DATES = res.weekDates; 
+        WEEKLY_CHANGES = res.weeklyChanges; 
+        FULL_CHANGES = res.fullChanges;
+
+        const finalSchedule = simulateTeacherWeek(tName, weekIdx);
+        renderGrid(finalSchedule, tName); 
+        renderPersonalChangeList(tName); 
+        if (USER.isAdmin) refreshAdminUrgent();
+
+        document.getElementById('resultArea').style.display = 'flex';
+        resetSwapReference(); 
+        showLoading(false);
+      }).getWeeklyDynamicData(parseInt(weekIdx));
+    }
+
+    /**
+     * --- 3. 核心課表模擬邏輯 (保留單雙週限制、彈性表合併、狀態篩選) ---
+     */
+    function getSingleDoubleRule_(cls, timeKey) {
+      const rules = ALL_DATA.singleDoubleRules || [];
+      const normalizedClass = String(cls || "").trim();
+      return rules.find(rule => rule.cls === normalizedClass && rule.timeKey === String(timeKey)) || null;
+    }
+
+    function getTeacherSingleDoubleAssignment_(tName, timeKey, isEven) {
+      const rules = ALL_DATA.singleDoubleRules || [];
+      const teacherNames = String(tName || "").split(/[&/]/).map(name => name.trim()).filter(Boolean);
+      const participatingRules = rules.filter(rule =>
+        rule.timeKey === String(timeKey) &&
+        (teacherNames.includes(rule.oddTeacher) || teacherNames.includes(rule.evenTeacher))
+      );
+      if (!participatingRules.length) return null;
+
+      const activeRule = participatingRules.find(rule =>
+        teacherNames.includes(isEven ? rule.evenTeacher : rule.oddTeacher)
+      ) || null;
+      return { rule: activeRule };
+    }
+
+    function getSingleDoubleValue_(rawValue, isEven) {
+      const value = String(rawValue || "").trim();
+      if (!value) return null;
+
+      if (value.includes("/")) {
+        const parts = value.split("/").map(part => part.trim());
+        const selected = isEven ? parts[1] : parts[0];
+        if (!selected) return null;
+
+        const sharedPrefixMatch = parts[0].match(/^(.*?)單/);
+        const sharedPrefix = sharedPrefixMatch ? sharedPrefixMatch[1] : "";
+        const selectedWithPrefix = isEven && sharedPrefix && selected.startsWith("雙")
+          ? sharedPrefix + selected
+          : selected;
+        return selectedWithPrefix.replace(/[單雙]/g, "").trim();
+      }
+
+      const regex = isEven ? /雙([^單雙\s/]+)/ : /單([^單雙\s/]+)/;
+      const match = value.match(regex);
+      return match ? match[1].trim() : null;
+    }
+
+    function parseSingleDoubleItem(rawSub, rawCls, isEven) {
+      let sub = getSingleDoubleValue_(rawSub, isEven);
+      let cls = getSingleDoubleValue_(rawCls, isEven);
+      if (!sub && !cls) return null;
+      if (!sub) sub = String(rawSub || "").replace(/[單雙]/g, "");
+      if (!cls) cls = String(rawCls || "").replace(/[單雙]/g, "");
+      return { sub, cls };
+    }
+
+    const ADJUSTMENT_SOURCE_INDEX = 15; // P 欄：來源單號
+    const ADJUSTMENT_CREATED_INDEX = 16; // Q 欄：建立時間
+
+    function getAdjustmentSourceSerial_(row) {
+      return String((row || [])[ADJUSTMENT_SOURCE_INDEX] || "").trim();
+    }
+
+    function pendingSwapAt_(r,name,date,time) {
+      if(r[12]!=='待受邀人確認')return false;
+      const m=r[17]?JSON.parse(r[17]):null;
+      if(m?.kind==='triangle')return m.lessons.some((l,i)=>String(l.teacher).split(/[&/]/).map(s=>s.trim()).includes(name) && [l,m.lessons[(i+1)%3]].some(t=>t.date===date&&t.time===time));
+      return ((r[6]===date&&r[7]===time)||(r[9]===date&&r[10]===time))&&String(r[2]+' & '+r[3]).split(/[&/]/).map(s=>s.trim()).includes(name);
+    }
+    function buildAdjustmentDepthMap_(allSubRows, allSwapRows) {
+      const parentBySerial = {};
+      [].concat(allSubRows || [], allSwapRows || []).forEach(row => {
+        const serial = String((row || [])[1] || "").trim();
+        if (serial) { const m=row[17]?JSON.parse(row[17]):null; parentBySerial[serial] = m?.kind==='triangle' && serial===m.serials[0] && m.sourceSerials?.length ? m.sourceSerials : [getAdjustmentSourceSerial_(row)].filter(Boolean); }
+      });
+
+      const cache = {};
+      const resolveDepth = (serial, visiting) => {
+        if (Object.prototype.hasOwnProperty.call(cache, serial)) return cache[serial];
+        const parent = parentBySerial[serial];
+        if (!parent?.length) return (cache[serial] = 0);
+        if (visiting[serial]) return (cache[serial] = 1);
+        visiting[serial] = true;
+        const parentDepth = Math.max(...parent.map(p=>Object.prototype.hasOwnProperty.call(parentBySerial,p)?resolveDepth(p,visiting):0));
+        delete visiting[serial];
+        return (cache[serial] = parentDepth + 1);
+      };
+
+      Object.keys(parentBySerial).forEach(serial => resolveDepth(serial, {}));
+      return cache;
+    }
+
+    function getOrderedWeeklyAdjustments_(weekDates) {
+      const validStatus = status => String(status || "").includes("出單");
+      const allSubRows = FULL_CHANGES?.allSub || [];
+      const rawSwapRows = FULL_CHANGES?.allSwap || [];
+      const bySerial = Object.fromEntries(rawSwapRows.map(r=>[r[1],r]));
+      const allSwapRows = rawSwapRows.filter(r=>{const m=r[17]?JSON.parse(r[17]):null;return !m || m.kind!=='triangle' || m.serials.every(id=>{const other=bySerial[id],om=other&&other[17]?JSON.parse(other[17]):null;return om&&om.groupId===m.groupId&&other[12]===r[12];});});
+      const depthMap = buildAdjustmentDepthMap_(allSubRows, allSwapRows);
+      const weeklySub = allSubRows.filter(row => validStatus(row[10]) && weekDates.includes(row[7]));
+      const weeklySwap = allSwapRows.filter(row => {const m=row[17]?JSON.parse(row[17]):null;return validStatus(row[12]) && (m?.kind==='triangle'?m.lessons.some(l=>weekDates.includes(l.date)):(weekDates.includes(row[6]) || weekDates.includes(row[9])));});
+      const toEntry = (kind, row, index) => {
+        const serial = String(row[1] || "").trim();
+        return {
+          kind,
+          row,
+          index,
+          serial,
+          sourceSerial: getAdjustmentSourceSerial_(row),
+          createdAt: String(row[ADJUSTMENT_CREATED_INDEX] || "").trim(),
+          depth: depthMap[serial] || 0
+        };
+      };
+      const swapEntries = weeklySwap.map((row, index) => toEntry("swap", row, index));
+      const subEntries = weeklySub.map((row, index) => toEntry("sub", row, index));
+      const rootSwaps = swapEntries.filter(entry => !entry.sourceSerial);
+      const rootSubs = subEntries.filter(entry => !entry.sourceSerial);
+      const chained = swapEntries.concat(subEntries).filter(entry => entry.sourceSerial);
+      chained.sort((a, b) =>
+        a.depth - b.depth ||
+        a.createdAt.localeCompare(b.createdAt) ||
+        a.serial.localeCompare(b.serial) ||
+        a.index - b.index
+      );
+      return { rootSwaps, rootSubs, chained };
+    }
+
+    function simulateTeacherWeek(tName, weekIdx) {
+      const weekIdxInt = parseInt(weekIdx);
+      const weekNum = weekIdxInt + 1;
+      const isEven = (weekNum % 2 === 0);
+      const weekDates = WEEK_LIST[weekIdxInt].dates;
+      let baseSchedule = {};
+      
+      if (ALL_DATA.teacherSchedules[tName]) {
+        baseSchedule = ALL_DATA.teacherSchedules[tName];
+      } else {
+        let individuals = String(tName).split(/[&/]/).map(n => n.trim());
+        for (let name of individuals) { if (ALL_DATA.teacherSchedules[name]) { baseSchedule = ALL_DATA.teacherSchedules[name]; break; } }
+      }
+      let schedule = JSON.parse(JSON.stringify(baseSchedule || {}));
+      // 🎓 1. 空白日期隱藏 與 2. 高三畢業動態隱藏
+      const GRAD_DATE = new Date("2027-06-01").getTime();
+      ['一','二','三','四','五'].forEach((d, i) => {
+        // 🎯 如果該天沒有日期 (例如暑輔最後一週只有一二)，直接清空整天課表
+        if (!weekDates[i] || weekDates[i].trim() === "") {
+          for (let p = 1; p <= 8; p++) delete schedule[d + p];
+          return; // 跳過這天後續的判斷
+        }
+        
+        let curDate = new Date(weekDates[i].replace(/\//g, "-")).getTime();
+        if (curDate >= GRAD_DATE) {
+          for (let p = 1; p <= 8; p++) {
+            let k = d + p;
+            if (schedule[k] && schedule[k].cls) {
+              let clsStr = String(schedule[k].cls).trim();
+              // 條件1：開頭是3 (涵蓋 301~314)
+              // 條件2：週四第1~4節，且名稱字數大於3 (涵蓋 301教室、專科教室等)
+              if (clsStr.startsWith("3") || (d === '四' && p <= 4 && clsStr.length > 3)) {
+                delete schedule[k]; // 把這節課從課表上抹除
+              }
+            }
+          }
+        }
+      });
+
+      // B. 單雙週限制：第八節，以及設定表中的指定輪替課程。
+      for (let k in schedule) {
+        const isEighthPeriod = String(k).endsWith("8");
+        const specialAssignment = getTeacherSingleDoubleAssignment_(tName, k, isEven);
+        const specialRule = specialAssignment ? specialAssignment.rule : null;
+
+        if (isEighthPeriod) {
+          schedule[k].tag = '<span class="attr-tag tag-blue">輔導</span>';
+        }
+
+        if (specialAssignment) {
+          if (!specialRule) {
+            delete schedule[k];
+            continue;
+          }
+          schedule[k].sub = getSingleDoubleValue_(specialRule.subject, isEven);
+          schedule[k].cls = specialRule.cls;
+        }
+
+        if (isEighthPeriod && (schedule[k].sub.includes("單") || schedule[k].sub.includes("雙"))) {
+          const parsed = parseSingleDoubleItem(schedule[k].sub, schedule[k].cls, isEven);
+          if (parsed) {
+            schedule[k].sub = parsed.sub;
+            schedule[k].cls = parsed.cls;
+          } else {
+            delete schedule[k];
+          }
+        }
+      }
+
+      // C. 彈性師表 (保留多表合併與精確匹配)
+      let tNameList = String(tName).split(/[&/]/).map(n => n.trim());
+      let allElasticItems = [];
+      for (let sN in ALL_DATA.elasticData.teacher) {
+        tNameList.forEach(singleName => {
+          let list = ALL_DATA.elasticData.teacher[sN][singleName] || [];
+          allElasticItems = allElasticItems.concat(list);
+        });
+      }
+      const currentWeekItems = allElasticItems.filter(it => String(it.w).replace(/[^\d]/g, "") === String(weekNum));
+      currentWeekItems.forEach(it => {
+        let k = it.d + it.p;
+        if (it.val && it.val !== "0" && it.val !== "") {
+          schedule[k] = { sub: "彈性學習", cls: it.val, isElastic: true, tag: '<span class="attr-tag tag-green">實支</span>', rawAttr: "實支" };
+        }
+      });
+      for (let k in schedule) {
+    // 🎯 移除原本的 .includes("彈性") 判斷
+    if (schedule[k].cls && schedule[k].cls.includes("輪流")) {
+      // 檢查本週這節課在合併後的彈性紀錄中是否有值
+      let hasData = currentWeekItems.some(it => (it.d + it.p) === k && it.val && it.val !== "0");
+      if (!hasData) {
+        delete schedule[k]; // 只有「輪流」且沒資料才會消失
+      }
+    }
+  }
+      // D. 調代課覆蓋：根層維持舊規則，轉派／再調課依來源單號逐層套用。
+      const orderedAdjustments = getOrderedWeeklyAdjustments_(weekDates);
+      const applyScheduleChange = (timeKey, change, depth, forceSameDepth) => {
+        const current = schedule[timeKey];
+        const currentDepth = current && Number.isFinite(current.adjustmentDepth) ? current.adjustmentDepth : -1;
+        if (depth < currentDepth) return;
+        // 大量調課同一層仍以調入優先；子層異動可覆蓋父層的代課／調入。
+        if (!forceSameDepth && depth === currentDepth && change.type === 'swap_out' && current && current.type === 'in') return;
+        schedule[timeKey] = Object.assign({}, change, { adjustmentDepth: depth });
+      };
+
+      const applySwapRow = entry => {
+        const r = entry.row;
+        const triangle=r[17]?JSON.parse(r[17]):null;
+        if(triangle?.kind==='triangle'){
+          if(r[1]!==triangle.serials[0])return;
+          triangle.lessons.forEach((l,i)=>{if(!tNameList.some(n=>(l.members||String(l.teacher).split(/[&/]/).map(x=>x.trim())).includes(n)))return;const to=triangle.lessons[(i+1)%3],meta={sourceSerial:triangle.serials[1],sourceKind:'swap'};
+            if(weekDates.includes(l.date))applyScheduleChange(l.time,{...meta,sub:l.sub,cls:r[5],type:'swap_out',rawAttr:'調出',tag:'<span class="attr-tag tag-gray">調出</span>'},entry.depth+1,false);
+            if(weekDates.includes(to.date))applyScheduleChange(to.time,{...meta,sub:l.sub,cls:r[5],type:'in',rawAttr:l.attrs?.[tName] ?? l.rawAttr ?? '',tag:'<span class="attr-tag tag-green">調入</span>'},entry.depth+1,false);
+          });return;
+        }
+        const tAList = String(r[2]).split(/[&/]/).map(n => n.trim());
+        const tBList = String(r[3]).split(/[&/]/).map(n => n.trim());
+        const meta = { sourceSerial: entry.serial, sourceKind: 'swap' };
+        const group = r[17] ? JSON.parse(r[17]) : null;
+
+        if (tNameList.some(n => tAList.includes(n))) {
+          if (weekDates.includes(r[6])) applyScheduleChange(r[7], Object.assign({ sub: r[8], cls: r[5], type: 'swap_out', tag: '<span class="attr-tag tag-gray">調出</span>', rawAttr: '調出' }, meta), entry.depth, false);
+          if (weekDates.includes(r[9])) applyScheduleChange(r[10], Object.assign({ sub: r[8], cls: r[5], type: 'in', tag: '<span class="attr-tag tag-green">調入</span>', rawAttr: group?.attrsA?.[tName] ?? '調入' }, meta), entry.depth, false);
+        }
+        if (tNameList.some(n => tBList.includes(n))) {
+          if (weekDates.includes(r[9])) applyScheduleChange(r[10], Object.assign({ sub: r[11], cls: r[5], type: 'swap_out', tag: '<span class="attr-tag tag-gray">調出</span>', rawAttr: '調出' }, meta), entry.depth, false);
+          if (weekDates.includes(r[6])) applyScheduleChange(r[7], Object.assign({ sub: r[11], cls: r[5], type: 'in', tag: '<span class="attr-tag tag-green">調入</span>', rawAttr: group?.attrsB?.[tName] ?? '調入' }, meta), entry.depth, false);
+        }
+      };
+
+      const applySubRow = entry => {
+        const r = entry.row;
+        const leaveTList = String(r[2]).split(/[&/]/).map(n => n.trim());
+        const subTList = String(r[3]).split(/[&/]/).map(n => n.trim());
+        const saved = r[17] ? JSON.parse(r[17]) : null;
+        const originalAttr = saved?.kind === 'subAttributes' && saved.version === 1 && typeof saved.originalAttr === 'string' ? saved.originalAttr : '代課';
+        const meta = { sourceSerial: entry.serial, sourceKind: 'sub', subFee: r[9] || '' };
+
+        if (tNameList.some(n => leaveTList.includes(n))) {
+          applyScheduleChange(r[8], Object.assign({ sub: r[6], cls: r[5], type: 'sub_out', tag: '<span class="attr-tag tag-red">請假</span>', rawAttr: '請假' }, meta), entry.depth, true);
+        }
+        if (tNameList.some(n => subTList.includes(n))) {
+          applyScheduleChange(r[8], Object.assign({ sub: r[6], cls: r[5], type: 'in', tag: '<span class="attr-tag tag-green">代課</span>', rawAttr: originalAttr }, meta), entry.depth, true);
+        }
+      };
+
+      orderedAdjustments.rootSwaps.forEach(applySwapRow);
+      orderedAdjustments.rootSubs.forEach(applySubRow);
+      orderedAdjustments.chained.forEach(entry => entry.kind === 'swap' ? applySwapRow(entry) : applySubRow(entry));
+
+            return schedule; // 🎯 補上這行：回傳計算好的課表
+    } // 🎯 補上這行：關閉 simulateTeacherWeek 函式
+
+    /**
+     * --- 4. 課表渲染 (新增格子鎖定功能) ---
+     */
+    function renderGrid(schedule, tName) {
+      let headerH = `<tr class="day-header"><th style="width:45px">節</th>`;
+      ['一','二','三','四','五'].forEach((d, i) => { headerH += `<th>${d}<br><span class="date-sub">${previewEscape(CURRENT_WEEK_DATES[i])}</span></th>`; });
+      document.getElementById('gridHeader').innerHTML = headerH + `</tr>`;
+
+     // --- 🎯 修正後的鎖定索引邏輯：增加姓名拆解比對 ---
+  let pendingMap = {};
+  const tNameList = String(tName).split(/[&/]/).map(n => n.trim()); 
+
+  WEEKLY_CHANGES.allSub.forEach(r => { 
+    let leaveTList = String(r[2]).split(/[&/]/).map(n => n.trim());
+    let subTList = String(r[3]).split(/[&/]/).map(n => n.trim());
+    if(r[10] === "待受邀人確認" && (tNameList.some(n => leaveTList.includes(n)) || tNameList.some(n => subTList.includes(n)))) {
+      pendingMap[r[8]] = true; 
+    } 
+  });
+
+  WEEKLY_CHANGES.allSwap.forEach(r => { 
+    let tAList = String(r[2]).split(/[&/]/).map(n => n.trim());
+    let tBList = String(r[3]).split(/[&/]/).map(n => n.trim());
+    CURRENT_WEEK_DATES.forEach((date,d)=>{for(let p=1;p<=8;p++){const time=['一','二','三','四','五'][d]+p;if(tNameList.some(n=>pendingSwapAt_(r,n,date,time)))pendingMap[time]=true;}});
+  });
+  // ------------------------------------------
+
+      let bodyH = '';
+      for (let p = 1; p <= 8; p++) {
+        bodyH += `<tr><td class="period-header">${p}</td>`;
+        ['一','二','三','四','五'].forEach(d => {
+          let k = d + p;
+          let item = schedule[k], v = "", clsName = "", style = "", clickAttr = "";
+          
+          if (pendingMap[k]) {
+            v = `<div class="sub-line text-warning fw-bold">確認中...</div><div class="cls-line text-muted">鎖定</div>`;
+            clsName = "cell-out"; style = "cursor:not-allowed; opacity:0.8;";
+          } else if (item) {
+            // 🎯 新增：判斷如果是「調出」，加上刪除線與半透明效果
+            let strikeStyle = (item.type === 'swap_out') ? 'text-decoration: line-through; opacity: 0.5;' : '';
+            
+            v = `${item.tag || ""}<div class="sub-line" style="${strikeStyle}">${previewEscape(item.sub)}</div><div class="cls-line" style="${strikeStyle}">${previewEscape(item.cls || "")}</div>`;
+            
+            if (item.type === 'sub_out' || item.type === 'swap_out') clsName = "cell-out"; 
+            else if (item.type === 'in') clsName = "cell-in"; 
+            else if (item.isElastic) clsName = "cell-elastic";
+            
+            if (USER.role !== "行政" && !['sub_out', 'swap_out'].includes(item.type)) {
+              style = "cursor:pointer;";
+              clickAttr = lessonClickAttribute(k, item, tName);
+            }
+          }
+          bodyH += `<td class="teacher-mini-cell ${clsName}" style="${style}" ${clickAttr}>${v}</td>`;
+        });
+        bodyH += `</tr>`;
+      }
+      document.getElementById('tFullGrid').innerHTML = bodyH;
+      document.getElementById('vFullTName').innerText = `👤 ${tName}`;
+    }
+
+    /**
+     * --- 5. 右側摘要渲染 (全量、分段排序、三色標籤) ---
+     */
+    function renderPersonalChangeList(tName) {
+      const listBody = document.getElementById('personalChangeList');
+      const tNameList = String(tName).split(/[&/]/).map(n => n.trim());
+      let allRecords = [];
+
+    // 1. 處理代課紀錄 (Sub)
+  FULL_CHANGES.allSub.forEach(r => {
+    let leaveTList = String(r[2]).split(/[&/]/).map(n => n.trim());
+    let subTList = String(r[3]).split(/[&/]/).map(n => n.trim());
+    
+    if (tNameList.some(n => leaveTList.includes(n)) || tNameList.some(n => subTList.includes(n))) {
+      let displayType = r[2] + '→' + r[3] + '代課'; 
+      allRecords.push({ type: displayType, date: r[7], time: r[8], cls: r[5], status: r[10], serial: r[1] });
+    }
+  });
+
+  // 2. 處理調課紀錄 (Swap)
+  FULL_CHANGES.allSwap.forEach(r => {
+    const triangle = r[17] ? JSON.parse(r[17]) : null;
+    if(triangle && triangle.kind==='triangle') {
+      if(r[1]!==triangle.serials[0])return;
+      triangle.lessons.forEach((from,i)=>{if(!tNameList.some(n=>(from.members||String(from.teacher).split(/[&/]/).map(x=>x.trim())).includes(n)))return;const to=triangle.lessons[(i+1)%3];const progress=triangle.people.filter(p=>p.accepted).length+'/'+triangle.people.length+' 已確認';
+        allRecords.push({type:'三角調課・原課調出',date:from.date,time:from.time,cls:r[5],status:r[12]=== '待受邀人確認'?r[12]+' '+progress:r[12],serial:triangle.serials.join('／')});
+        allRecords.push({type:'三角調課・最終調入',date:to.date,time:to.time,cls:r[5],status:r[12],serial:triangle.serials.join('／')});});
+      return;
+    }
+    let tAList = String(r[2]).split(/[&/]/).map(n => n.trim());
+    let tBList = String(r[3]).split(/[&/]/).map(n => n.trim());
+    let displayPrefix = r[2] + '&' + r[3]; 
+    
+    if (tNameList.some(n => tAList.includes(n))) {
+       allRecords.push({ type: displayPrefix + '調出', date: r[6], time: r[7], cls: r[5], status: r[12], serial: r[1] });
+       allRecords.push({ type: displayPrefix + '調入', date: r[9], time: r[10], cls: r[5], status: r[12], serial: r[1] });
+    } else if (tNameList.some(n => tBList.includes(n))) {
+       allRecords.push({ type: displayPrefix + '調出', date: r[9], time: r[10], cls: r[5], status: r[12], serial: r[1] });
+       allRecords.push({ type: displayPrefix + '調入', date: r[6], time: r[7], cls: r[5], status: r[12], serial: r[1] });
+    }
+  });
+
+      const todayVal = new Date(TODAY_STR.replace(/\//g, "-")).getTime();
+      let future = allRecords.filter(r => new Date(r.date.replace(/\//g, "-")).getTime() >= todayVal);
+      let past = allRecords.filter(r => new Date(r.date.replace(/\//g, "-")).getTime() < todayVal);
+      future.sort((a, b) => new Date(a.date.replace(/\//g, "-")) - new Date(b.date.replace(/\//g, "-")));
+      past.sort((a, b) => new Date(b.date.replace(/\//g, "-")) - new Date(a.date.replace(/\//g, "-")));
+
+      const html = future.concat(past).map(r => {
+        let badgeClass = "bg-secondary";
+        if (r.status === "待受邀人確認") badgeClass = "bg-warning text-dark";
+        else if (String(r.status || "").includes("出單")) badgeClass = "bg-success";
+        const dateStr = r.date.split('/').slice(1).join('/');
+        const isPast = new Date(r.date.replace(/\//g, "-")).getTime() < todayVal;
+        
+        // 🎯 在日期/內容的 <td> 加上 style="white-space: nowrap;" 強制不換行
+        return `<tr class="small ${isPast ? 'opacity-50' : ''}">
+          <td><span class="badge ${badgeClass}" style="font-size:10px; white-space: normal;">${previewEscape(r.status)}</span></td>
+          <td style="white-space: nowrap;">${previewEscape(dateStr)} (${previewEscape(r.time)})<br><b>${previewEscape(r.type)} (${previewEscape(r.cls)})</b></td>
+          <td class="text-end"><small class="text-muted">${previewEscape(r.serial)}</small></td>
+        </tr>`;
+      }).join('');
+      listBody.innerHTML = html || '<tr><td colspan="3" class="text-center p-4 text-muted small">暫無紀錄</td></tr>';
+    }
+
+    // --- 其餘輔助函式 (完整保留) ---
+    function sourceLessonFee(selection) {
+      if (selection.sourceKind !== 'sub') return '';
+      const row = (FULL_CHANGES.allSub || []).find(r => r[1] === selection.sourceSerial);
+      return row && String(row[10]).includes('出單') ? row[9] || '' : '';
+    }
+    function lessonClasses(value) {
+      return [...new Set(String(value || '').split(/[\r\n、,，]+/).map(s => s.trim()).filter(Boolean))];
+    }
+    function compareClickAttribute(...args) {
+      return 'onclick="' + previewEscape('prepCompare(' + args.map(v => JSON.stringify(v)).join(',') + ')') + '"';
+    }
+    function lessonClickAttribute(key, item, teacher) {
+      const args = [key, item.cls, teacher, item.rawAttr || '', item.sourceSerial || '', item.sourceKind || ''];
+      return 'onclick="' + previewEscape('handleCellClick(this,' + args.map(v => JSON.stringify(v)).join(',') + ')') + '"';
+    }
+    function handleCellClick(el, timeKey, cls, tName, rawAttr, sourceSerial = "", sourceKind = "") {
+      if (!cls || cls === "---") return;
+      document.querySelectorAll('.teacher-mini-cell').forEach(c => c.classList.remove('cell-selected'));
+      el.classList.add('cell-selected');
+      const dIdx = ['一','二','三','四','五'].indexOf(timeKey[0]);
+      CLICKED_DATA = { timeKey, cls, teacher: tName, date: CURRENT_WEEK_DATES[dIdx], rawAttr, sourceSerial, sourceKind };
+      document.getElementById('refClassName').innerText = cls;
+      document.getElementById('targetTimeLabel').innerText = sourceKind === 'sub'
+        ? `已選定代課：${CLICKED_DATA.date} (${timeKey})`
+        : `已選定：${CLICKED_DATA.date} (${timeKey})`;
+      document.getElementById('step2-hint').className = "top-instruction text-success";
+      document.getElementById('step2-hint').innerText = "✅ 已選定節次";
+      document.getElementById('swapWeekSelector').value = document.getElementById('weekSelector').value;
+      updateModeLabels();
+      if (lessonClasses(cls).length > 1) { changeMatchMode('sub'); return; }
+      showSubstituteSuggestions();
+    }
+
+    function updateModeLabels() {
+      const isDelegatingSubstitute = CLICKED_DATA.sourceKind === 'sub';
+      document.getElementById('mode-sub').innerText = isDelegatingSubstitute ? '🔁 轉派代課' : '🔍 找人代課';
+      document.getElementById('mode-swap').innerText = isDelegatingSubstitute ? '🔄 代課再調課' : '🔄 節次調課';
+    }
+
+    function changeMatchMode(mode) {
+      if (typeof resetTriangleSelection === 'function') resetTriangleSelection();
+      if (mode === 'swap' && lessonClasses(CLICKED_DATA.cls).length > 1) {
+        document.getElementById('swapReferenceList').innerHTML = '<tr><td colspan="4" class="p-3 text-muted">併班課目前提供整節代課，請選「找人代課」。</td></tr>';
+        return;
+      }
+      CURRENT_MATCH_MODE = mode;
+      document.getElementById('mode-sub').classList.toggle('active', mode === 'sub');
+      document.getElementById('mode-swap').classList.toggle('active', mode === 'swap');
+      document.getElementById('mode-triangle').classList.toggle('active', mode === 'triangle');
+      document.getElementById('triangle-controls').style.display = mode === 'triangle' ? 'block' : 'none';
+      document.getElementById('standard-match-list').style.display = mode === 'triangle' ? 'none' : '';
+      const area = document.getElementById('swapWeekArea');
+      area.className = (mode === 'swap') ? "d-flex align-items-center bg-primary-subtle p-2 rounded" : "d-none";
+      if (CLICKED_DATA.timeKey) showSubstituteSuggestions();
+    }
+
+    function isCellAvailable(weekSched, timeK) {
+      let cell = weekSched[timeK];
+      if (!cell) return true;
+      if (cell.type === 'in') return false;
+      if (cell.type === 'swap_out') return true;
+      return false;
+    }
+
+    function getMatchableTeachersFromCell(rawTeacher) {
+      return String(rawTeacher || "")
+        .split(/[&/]/)
+        .map(name => name.trim())
+        .filter(name => name && ALL_DATA.matchableTeacherNames[name]);
+    }
+
+    function groupSwapAvailable(groupA, groupB, dateA, timeA, dateB, timeB, weekA, weekB) {
+      const names = raw => [...new Set(String(raw || '').split(/[&/]/).map(n => n.trim()).filter(Boolean))];
+      const a = names(groupA), b = names(groupB);
+      if (!a.length || !b.length || (dateA === dateB && timeA === timeB)) return false;
+      const pending = (name,date,time) => (FULL_CHANGES.allSub || []).some(r => r[10] === '待受邀人確認' && r[7] === date && r[8] === time && names(r[2]+' & '+r[3]).includes(name)) || (FULL_CHANGES.allSwap || []).some(r => pendingSwapAt_(r,name,date,time));
+      return [[a,b,weekB,timeB],[b,a,weekA,timeA]].every(([group,other,week,time]) => group.every(name => {
+        if (!ALL_DATA.teacherSchedules[name] || pending(name,dateA,timeA) || pending(name,dateB,timeB)) return false;
+        const target = simulateTeacherWeek(name,week)[time];
+        return other.includes(name) || !target || target.type === 'swap_out';
+      }));
+    }
+
+    function showSubstituteSuggestions() {
+      if (CURRENT_MATCH_MODE === 'triangle') return showTriangleSuggestions();
+      const listBody = document.getElementById('swapReferenceList'), tName = CLICKED_DATA.teacher, timeK = CLICKED_DATA.timeKey, cls = CLICKED_DATA.cls;
+      const curWIdx = parseInt(document.getElementById('weekSelector').value);
+      const tarWIdx = parseInt(CURRENT_MATCH_MODE === 'swap' ? document.getElementById('swapWeekSelector').value : curWIdx);
+      listBody.innerHTML = `<tr><td colspan="4" class="text-center p-3">媒合中...</td></tr>`;
+      try {
+        let sameClassTeachers = new Set();
+        for (const memberClass of lessonClasses(cls)) {
+        let classBaseSched = ALL_DATA.classData[memberClass]?.schedule || {};
+        for (let k in classBaseSched) {
+          let tRaw = classBaseSched[k].split('<br><small>')[1]?.replace('</small>', '') || "";
+          tRaw.split(/[&/]/).forEach(n => sameClassTeachers.add(n.trim()));
+        }
+        }
+        const currentTeacherSubject = ALL_DATA.teacherSubjectMap[tName] || "";
+        
+        if (CURRENT_MATCH_MODE === 'sub') {
+          const reserved = name => (FULL_CHANGES.allSub || []).some(r => r[10] === '待受邀人確認' && r[7] === CLICKED_DATA.date && r[8] === timeK && [r[2], r[3]].includes(name))
+            || (FULL_CHANGES.allSwap || []).some(r => pendingSwapAt_(r,name,CLICKED_DATA.date,timeK));
+          let list = TEACHER_LIST.filter(n => n !== tName && ALL_DATA.matchableTeacherNames[n] && !reserved(n) && isCellAvailable(simulateTeacherWeek(n, curWIdx), timeK));
+          
+          // 🎯 新增：代課名單智慧排序 (同班優先 > 同科次之)
+          list.sort((a, b) => {
+            let scoreA = 0, scoreB = 0;
+            
+            // 計算 A 老師的分數
+            if (sameClassTeachers.has(a)) scoreA += 2;
+            if (currentTeacherSubject && ALL_DATA.teacherSubjectMap[a] === currentTeacherSubject) scoreA += 1;
+            
+            // 計算 B 老師的分數
+            if (sameClassTeachers.has(b)) scoreB += 2;
+            if (currentTeacherSubject && ALL_DATA.teacherSubjectMap[b] === currentTeacherSubject) scoreB += 1;
+            
+            // 分數高的排前面 (降冪排序)
+            return scoreB - scoreA; 
+          });
+
+          // 代課 (sub) 的按鈕替換：
+          listBody.innerHTML = list.map(n => {
+            let tags = "";
+            if (sameClassTeachers.has(n)) tags += `<span class="badge bg-info ms-1" style="font-size:9px;">同班</span>`;
+            if (currentTeacherSubject && ALL_DATA.teacherSubjectMap[n] === currentTeacherSubject) tags += `<span class="badge bg-warning text-dark ms-1" style="font-size:9px;">同科</span>`;
+            // 🎯 加入 btn-sm 和 text-nowrap
+            return `<tr class="align-middle"><td class="small">${previewEscape(timeK)}</td><td><span class="fw-bold text-primary">${previewEscape(n)}</span>${tags}</td><td class="small text-muted">空堂</td><td class="text-end"><button class="btn btn-sm btn-primary py-0 text-nowrap" ${compareClickAttribute('sub',n)}>預覽</button></td></tr>`;
+          }).join('');
+        } else {
+          let dynamicClassSched = simulateClassWeek(cls, tarWIdx);
+          const groupA = simulateClassWeek(cls, curWIdx)[timeK]?.teacher || tName;
+          let resList = [];
+          let seenCandidates = new Set();
+          for (let k in dynamicClassSched) {
+            let node = dynamicClassSched[k];
+            if (!node || !node.teacher) continue;
+            // 排課資料可能是「游政霖 & 音樂教室1」；只取 Email 對照表中的真正教師。
+            getMatchableTeachersFromCell(node.teacher).forEach(candidateName => {
+              const candidateKey = candidateName + '|' + k;
+              if (candidateName === tName || seenCandidates.has(candidateKey)) return;
+              if (groupSwapAvailable(groupA, node.teacher, CLICKED_DATA.date, timeK, WEEK_LIST[tarWIdx].dates[['一','二','三','四','五'].indexOf(k[0])], k, curWIdx, tarWIdx)) {
+                resList.push({ name: candidateName, group: node.teacher, sub: node.sub, time: k });
+                seenCandidates.add(candidateKey);
+              }
+            });
+          }
+          // 調課 (swap) 的按鈕替換：
+          listBody.innerHTML = resList.map(r => 
+            // 🎯 加入 btn-sm 和 text-nowrap
+            `<tr><td class="small">${previewEscape(r.time)}</td><td>${previewEscape(r.group || r.name)}</td><td class="small text-muted">${previewEscape(r.sub)}</td><td class="text-end"><button class="btn btn-sm btn-primary py-0 text-nowrap" ${compareClickAttribute('swap',r.name,r.time,r.sub)}>預覽</button></td></tr>`
+          ).join('');
+        }
+      } catch (e) { listBody.innerHTML = `<tr><td colspan="4" class="text-center text-danger p-3 small">計算錯誤</td></tr>`; }
+      if (listBody.innerHTML === "") listBody.innerHTML = `<tr><td colspan="4" class="p-3 text-center text-muted small">無可用對象</td></tr>`;
+    }
+
+    function prepCompare(mode, targetT, tarTime = "", tarSub = "") {
+      document.getElementById('standardCompareGrids').style.display='';
+      document.getElementById('triangleCompareGrids').style.display='none';
+      document.getElementById('btnExecute').disabled=false;
+      document.getElementById('btnExecute').textContent='提交申請，寄信通知對方教師';
+      const triangleResult=document.getElementById('triangle-result');if(triangleResult)triangleResult.textContent='';
+      const curWIdx = parseInt(document.getElementById('weekSelector').value);
+      const tarWIdx = parseInt(CURRENT_MATCH_MODE === 'swap' ? document.getElementById('swapWeekSelector').value : curWIdx);
+      const curWeekSchedA = simulateTeacherWeek(CLICKED_DATA.teacher, curWIdx);
+      const subjectA = curWeekSchedA[CLICKED_DATA.timeKey]?.sub || "彈性學習";
+      PENDING_DATA = { mode, leaveTeacher: CLICKED_DATA.teacher, subTeacher: targetT, cls: CLICKED_DATA.cls, subject: subjectA, date: CLICKED_DATA.date, timeKey: CLICKED_DATA.timeKey, sourceSerial: CLICKED_DATA.sourceSerial || "", note: "" };
+      const feeSel = document.getElementById('adjFee'); feeSel.innerHTML = "";
+      if (mode === 'sub') {
+        const attr = CLICKED_DATA.rawAttr || "";// 🎯 新增預設空選項
+        feeSel.add(new Option("請選擇...", "", true, true));
+        feeSel.options[0].disabled = true; // 設為不可選
+        if (attr.includes("兼課") || attr.includes("輔導") || attr.includes("實支")) { feeSel.add(new Option("自費代課", "自費代課")); feeSel.add(new Option("學校移撥", "學校移撥")); }
+        else { feeSel.add(new Option("自費代課", "自費代課")); feeSel.add(new Option("公費代課", "公費代課")); }
+        const priorFee = sourceLessonFee(CLICKED_DATA);
+        if ([...feeSel.options].some(option => option.value === priorFee)) feeSel.value = priorFee;
+        document.getElementById('feeArea').style.display = 'block';
+      } else { feeSel.add(new Option("不用", "不用")); document.getElementById('feeArea').style.display = 'none'; }
+      if (mode === 'swap') {
+        const dIdxB = ['一','二','三','四','五'].indexOf(tarTime[0]), dB = WEEK_LIST[tarWIdx].dates[dIdxB];
+        Object.assign(PENDING_DATA, { teacherA: CLICKED_DATA.teacher, teacherB: targetT, dateA: CLICKED_DATA.date, timeA: CLICKED_DATA.timeKey, subA: subjectA, dateB: dB, timeB: tarTime, subB: tarSub });
+        document.getElementById('adjDateBDisplay').value = `${WEEK_LIST[tarWIdx].label} (${dB})`;
+        document.getElementById('dateBArea').style.display = 'block';
+      } else { document.getElementById('dateBArea').style.display = 'none'; }
+      // 只顯示 Email 對照表中已登錄的教師；不再以名稱長度誤判「教師甲(英)」等註記姓名。
+      const cleanNameA = CLICKED_DATA.teacher.split(/[&/]/).map(n => n.trim()).filter(n => ALL_DATA.matchableTeacherNames[n]).join(" & ");
+      const cleanNameB = targetT.split(/[&/]/).map(n => n.trim()).filter(n => ALL_DATA.matchableTeacherNames[n]).join(" & ");
+      const groupA = mode === 'swap' ? simulateClassWeek(CLICKED_DATA.cls, curWIdx)[CLICKED_DATA.timeKey]?.teacher : cleanNameA;
+      const groupB = mode === 'swap' ? simulateClassWeek(CLICKED_DATA.cls, tarWIdx)[tarTime]?.teacher : cleanNameB;
+      document.getElementById('tAName').innerText = mode === 'swap' ? '原授課組' : '請假教師';
+      document.getElementById('tBName').innerText = mode === 'swap' ? '交換授課組' : '代課教師';
+      const members = raw => [...new Set(String(raw || '').split(/[&/]/).map(n => n.trim()).filter(Boolean))];
+      const a = members(groupA || CLICKED_DATA.teacher), b = members(groupB || targetT);
+      const moves = mode === 'swap' ? [
+        {members:a, fromWeek:curWIdx, fromTime:CLICKED_DATA.timeKey, toWeek:tarWIdx, toTime:tarTime, sub:subjectA},
+        {members:b, fromWeek:tarWIdx, fromTime:tarTime, toWeek:curWIdx, toTime:CLICKED_DATA.timeKey, sub:tarSub}
+      ] : [
+        {members:a, fromWeek:curWIdx, fromTime:CLICKED_DATA.timeKey, outLabel:"請假"},
+        {members:b, toWeek:curWIdx, toTime:CLICKED_DATA.timeKey, sub:subjectA, inLabel:"代課"}
+      ];
+      document.getElementById('tAGridMini').innerHTML = renderMemberPreviews(a, moves, CLICKED_DATA.cls);
+      document.getElementById('tBGridMini').innerHTML = renderMemberPreviews(b, moves, CLICKED_DATA.cls);
+      new bootstrap.Modal(document.getElementById('compareModal')).show();
+    }
+
+    function previewEscape(value) {
+      return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    }
+
+    function renderMemberPreviews(names, moves, cls) {
+      return names.map(name => {
+        const ownMoves = moves.filter(move => move.members.includes(name));
+        const weeks = [...new Set(ownMoves.flatMap(move => [move.fromWeek, move.toWeek]).filter(week => week !== undefined))].sort((a,b) => a-b);
+        const kind = ALL_DATA.matchableTeacherNames[name] ? '教師' : '教室／場地';
+        let html = '<section class="border rounded p-1 mb-2 text-start"><div class="fw-bold mb-1">' + previewEscape(name) + ' <span class="badge bg-secondary">' + kind + '</span></div>';
+        if (!Object.prototype.hasOwnProperty.call(ALL_DATA.teacherSchedules, name)) return html + '<p class="text-danger">缺少課表，無法確認時段。</p></section>';
+        weeks.forEach(week => {
+          const schedule = simulateTeacherWeek(name, week);
+          const changes = {};
+          ownMoves.forEach(move => {
+            if (move.fromWeek === week) (changes[move.fromTime] ||= {}).out = move.outLabel || "調出";
+            if (move.toWeek === week) Object.assign((changes[move.toTime] ||= {}), {incoming:move.sub || '', inLabel:move.inLabel || '調入'});
+          });
+          html += '<div class="small text-muted mb-1">' + previewEscape(WEEK_LIST[week].label) + '</div><div class="table-responsive"><table class="table table-bordered table-fixed preview-table text-center mb-2"><tbody>';
+          html += '<tr><th>節</th>' + ['一','二','三','四','五'].map((day,i) => '<th><span class="preview-date">' + previewEscape(String(WEEK_LIST[week].dates[i] || '').replace(/^\d{4}\//, '')) + '</span><span class="preview-weekday">（' + day + '）</span></th>').join('') + '</tr>';
+          for (let period=1; period<=8; period++) {
+            html += '<tr><th>' + period + '</th>';
+            ['一','二','三','四','五'].forEach(day => {
+              const key = day + period, lesson = schedule[key], change = changes[key];
+              let value = lesson ? previewEscape(lesson.cls) : '', style = '';
+              if (!change && lesson && ['swap_out','sub_out'].includes(lesson.type)) { value = '<span class="text-muted">' + (lesson.type === 'sub_out' ? '已請假' : '已調出') + '</span><br><s>' + value + '</s>'; style = 'background:#e9ecef;'; }
+              if (change?.out) { value = '<span class="text-muted">' + previewEscape(change.out) + '</span><br><s>' + value + '</s>'; style = 'background:#e9ecef;'; }
+              if (change && Object.prototype.hasOwnProperty.call(change,'incoming')) {
+                value = (change.out ? '換課：調出／調入' : previewEscape(change.inLabel)) + '<br>' + previewEscape(cls);
+                style = 'background:#fff3cd;border:2px solid #d39e00;';
+              }
+              html += '<td style="font-size:11px;height:30px;' + style + '">' + value + '</td>';
+            });
+            html += '</tr>';
+          }
+          html += '</tbody></table></div>';
+        });
+        return html + '</section>';
+      }).join('');
+    }
+
+    function executeSubmit() {
+      if(PENDING_DATA?.mode==='triangle')return submitTriangle();
+      // 🎯 1. 檢查假別是否有選
+      const reasonVal = document.getElementById('adjReason').value;
+      if (!reasonVal) {
+        alert("⚠️ 請選擇「原因 / 假別」後再提交！");
+        return; // 終止執行，不送出
+      }
+      PENDING_DATA.reason = reasonVal;
+      
+      // 🎯 2. 如果是代課，檢查鐘點費是否有選
+      if (PENDING_DATA.mode === 'sub') {
+        const feeVal = document.getElementById('adjFee').value;
+        if (!feeVal) {
+          alert("⚠️ 請選擇「鐘點費」類別後再提交！");
+          return; // 終止執行，不送出
+        }
+        PENDING_DATA.subFee = feeVal;
+      }
+      
+      PENDING_DATA.note = document.getElementById('adjNote').value || ""; 
+      
+      showLoading(true, "正在寫入...");
+      google.script.run.withSuccessHandler(res => {
+        showLoading(false); 
+        if (res.success) { 
+          bootstrap.Modal.getInstance(document.getElementById('compareModal')).hide(); 
+          const actionName = PENDING_DATA.sourceSerial
+            ? (PENDING_DATA.mode === 'sub' ? '轉派代課' : '代課再調課')
+            : '調代課';
+          alert(`${actionName}申請成功！單號：${res.serial}\n${USER.isAdmin ? "管理員代辦已成立，已寄送通知，無須教師再次確認。" : "請受邀教師查看 Email 並確認；整組調課須所有授課教師同意後才成立。"}`); 
+          loadWeeklySchedule(); 
+        } else {
+          alert("失敗: " + res.error);
+        }
+      }).processAdjustment(PENDING_DATA);
+    }
+
+    function simulateClassWeek(clsName, weekIdx) {
+      let baseSched = ALL_DATA.classData[clsName]?.schedule || {};
+      let schedule = {};
+      const weekIdxInt = parseInt(weekIdx), weekNum = weekIdxInt + 1, weekDates = WEEK_LIST[weekIdxInt].dates, isEven = (weekNum % 2 === 0);
+      for (let k in baseSched) {
+        let parts = baseSched[k].split('<br><small>'), sub = parts[0], teacherRaw = parts[1] ? parts[1].replace('</small>', '') : "", teacher = teacherRaw.trim();
+        const specialRule = getSingleDoubleRule_(clsName, k);
+        const isAlternatingCourse = String(k).endsWith("8") || specialRule;
+        if (isAlternatingCourse) {
+          if (specialRule) {
+            teacher = isEven ? specialRule.evenTeacher : specialRule.oddTeacher;
+            sub = getSingleDoubleValue_(specialRule.subject, isEven) || sub;
+          } else if (teacherRaw.includes("/")) {
+            teacher = getSingleDoubleValue_(teacherRaw, isEven) || teacher;
+          }
+          if (!specialRule && (sub.includes("單") || sub.includes("雙") || sub.includes("/"))) {
+            sub = getSingleDoubleValue_(sub, isEven) || sub.replace(/[單雙]/g, "");
+          }
+        }
+        schedule[k] = { sub: sub.trim(), teacher: teacher.trim() };
+      }
+      // 🎓 1. 空白日期隱藏 與 2. 高三畢業動態隱藏 (班級課表)
+      const GRAD_DATE = new Date("2027-06-01").getTime();
+      let clsStr = String(clsName).trim();
+      
+      ['一','二','三','四','五'].forEach((d, i) => {
+        // 🎯 如果該天沒有日期，直接清空整天課表 (適用於所有班級)
+        if (!weekDates[i] || weekDates[i].trim() === "") {
+          for (let p = 1; p <= 8; p++) delete schedule[d + p];
+          return;
+        }
+        
+        // 🎓 高三畢業隱藏 (只適用於高三或專科教室)
+        if (clsStr.startsWith("3") || clsStr.length > 3) { 
+          let curDate = new Date(weekDates[i].replace(/\//g, "-")).getTime();
+          if (curDate >= GRAD_DATE) {
+            for (let p = 1; p <= 8; p++) {
+              // 如果是純高三班級，清空整週；如果是專科教室，只清空週四 1~4 節
+              if (clsStr.startsWith("3") || (d === '四' && p <= 4)) {
+                delete schedule[d + p]; 
+              }
+            }
+          }
+        }
+      });
+      
+      for (let sN in ALL_DATA.elasticData.teacher) {
+        let tMap = ALL_DATA.elasticData.teacher[sN];
+        for (let tN in tMap) {
+          if (!tN || tN.length > 3 || tN.includes("無固定")) continue;
+          let entry = tMap[tN].find(it => String(it.w).replace(/[^\d]/g, "") == String(weekNum) && it.val.trim() == clsName.trim());
+          if (entry) schedule[entry.d + entry.p] = { sub: "彈性學習", teacher: tN };
+        }
+      }
+      const orderedAdjustments = getOrderedWeeklyAdjustments_(weekDates);
+      const applyClassChange = (timeKey, change, depth) => {
+        const current = schedule[timeKey];
+        const currentDepth = current && Number.isFinite(current.adjustmentDepth) ? current.adjustmentDepth : -1;
+        if (depth < currentDepth) return;
+        schedule[timeKey] = Object.assign({}, change, { adjustmentDepth: depth });
+      };
+
+      const applySwapRow = entry => {
+        const r = entry.row;
+        if (String(r[5]).trim() !== String(clsName).trim()) return;
+        const triangle=r[17]?JSON.parse(r[17]):null;
+        if(triangle?.kind==='triangle'){if(r[1]===triangle.serials[0])triangle.lessons.forEach((l,i)=>{const to=triangle.lessons[(i+1)%3];if(weekDates.includes(to.date))applyClassChange(to.time,{sub:l.sub,teacher:l.teacher,sourceSerial:triangle.serials[1],sourceKind:'swap'},entry.depth+1);});return;}
+        const meta = { sourceSerial: entry.serial, sourceKind: 'swap' };
+        if (weekDates.includes(r[9])) applyClassChange(r[10], Object.assign({ sub: r[8], teacher: r[2] }, meta), entry.depth);
+        if (weekDates.includes(r[6])) applyClassChange(r[7], Object.assign({ sub: r[11], teacher: r[3] }, meta), entry.depth);
+      };
+
+      const applySubRow = entry => {
+        const r = entry.row;
+        if (!weekDates.includes(r[7]) || !lessonClasses(r[5]).includes(String(clsName).trim())) return;
+        const currentMembers = String(schedule[r[8]]?.teacher || '').split(/[&/]/).map(n => n.trim()).filter(Boolean);
+        const outgoing = String(r[2]).split(/[&/]/).map(n => n.trim());
+        const teacher = [...new Set(currentMembers.filter(n => !outgoing.includes(n)).concat(String(r[3]).split(/[&/]/).map(n => n.trim())))].join(' & ');
+        applyClassChange(r[8], { sub: schedule[r[8]]?.sub || r[6], teacher, sourceSerial: entry.serial, sourceKind: 'sub' }, entry.depth);
+      };
+
+      orderedAdjustments.rootSwaps.forEach(applySwapRow);
+      orderedAdjustments.rootSubs.forEach(applySubRow);
+      orderedAdjustments.chained.forEach(entry => entry.kind === 'swap' ? applySwapRow(entry) : applySubRow(entry));
+      
+      return schedule;
+    }
+
+    function resetSwapReference() {
+      if (typeof resetTriangleSelection === 'function') resetTriangleSelection();
+      CLICKED_DATA = {};
+      updateModeLabels();
+      document.getElementById('swapReferenceList').innerHTML = '<tr><td colspan="4" class="text-center p-5 text-muted">💡 請選取左側課表</td></tr>';
+    }
+    function showLoading(s, m) { document.getElementById('loadMsg').innerText = m; document.getElementById('loading').style.display = s ? 'flex' : 'none'; }
+    function navTeacher(d) { if (!teacherChoices) return; let curVal = teacherChoices.getValue(true); let idx = TEACHER_LIST.indexOf(curVal) + d; if (idx >= 0 && idx < TEACHER_LIST.length) { teacherChoices.setChoiceByValue(TEACHER_LIST[idx]); loadWeeklySchedule(); } }
+  </script>
+  <?!= HtmlService.createHtmlOutputFromFile('TriangleUI').getContent(); ?>
+</body>
+</html>
+
